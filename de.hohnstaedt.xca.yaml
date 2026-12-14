@@ -21,6 +21,7 @@ cleanup:
   - /share/man
 modules:
   - python3-sphinx.yaml
+  - qt6-sql-drivers.yaml
   - name: xca
     buildsystem: cmake-ninja
     config-opts:
