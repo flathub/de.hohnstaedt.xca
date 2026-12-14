@@ -1,6 +1,6 @@
 app-id: de.hohnstaedt.xca
 runtime: org.kde.Platform
-runtime-version: '6.10'
+runtime-version: '6.11'
 sdk: org.kde.Sdk
 command: xca
 finish-args:
@@ -20,7 +20,7 @@ cleanup:
   - /share/doc
   - /share/man
 modules:
-  - python3-sphinx.json
+  - python3-sphinx.yaml
   - name: xca
     buildsystem: cmake-ninja
     config-opts:
