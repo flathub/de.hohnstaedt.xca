@@ -1,0 +1,124 @@
+# Qt SQL driver plugins for XCA's "Open Remote Database" feature:
+#   QMYSQL (MariaDB / MySQL), QPSQL (PostgreSQL) and
+#   QODBC (unixODBC, with the FreeTDS driver for MS SQL Server).
+# The KDE runtime only ships QSQLITE.
+# Keep the qtbase version in sync with the Qt version of the runtime.
+name: qt6-sql-drivers
+buildsystem: cmake-ninja
+subdir: src/plugins/sqldrivers
+config-opts:
+  - -DCMAKE_BUILD_TYPE=RelWithDebInfo
+  - -DFEATURE_sql_mysql=ON
+  - -DFEATURE_sql_psql=ON
+  - -DFEATURE_sql_odbc=ON
+  - -DFEATURE_sql_sqlite=OFF
+  - -DFEATURE_sql_oci=OFF
+  - -DFEATURE_sql_db2=OFF
+  - -DFEATURE_sql_ibase=OFF
+  - -DFEATURE_sql_mimer=OFF
+  - -DMySQL_ROOT=/app
+  - -DMySQL_INCLUDE_DIR=/app/include/mariadb
+  - -DMySQL_LIBRARY_DIR=/app/lib
+cleanup:
+  - /lib/sbom
+sources:
+  - type: archive
+    url: https://download.qt.io/official_releases/qt/6.11/6.11.3/submodules/qtbase-everywhere-src-6.11.3.tar.xz
+    sha256: 46de0710b594945a5d446ae44354daa386141c6903c53781b2ca547bc62f8f8f
+modules:
+  - name: mariadb-connector-c
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - -DINSTALL_LIBDIR=lib
+      - -DINSTALL_INCLUDEDIR=include/mariadb
+      - -DINSTALL_PLUGINDIR=lib/mariadb/plugin
+      - -DWITH_UNIT_TESTS=OFF
+      - -DWITH_SSL=OPENSSL
+      - -DWITH_EXTERNAL_ZLIB=ON
+      - -DCLIENT_PLUGIN_AUTH_GSSAPI_CLIENT=OFF
+      - -DCLIENT_PLUGIN_REMOTE_IO=OFF
+    cleanup:
+      - /bin
+      - /include
+      - /lib/libmariadb.so
+      - /lib/pkgconfig
+      - /man
+      - '*.a'
+    sources:
+      - type: archive
+        url: https://github.com/mariadb-corporation/mariadb-connector-c/archive/refs/tags/v3.4.12.tar.gz
+        sha256: afcd5365edf3e50cf008bc83ad75e16f414229636560d963d5bbbe08a6bf5a65
+
+  # Only the client library (libpq) is built and installed, not the server.
+  - name: libpq
+    buildsystem: simple
+    build-commands:
+      - ./configure --prefix=/app --with-openssl --without-readline --without-icu
+      - make -j${FLATPAK_BUILDER_N_JOBS} -C src/interfaces/libpq
+      - make -C src/include install
+      - make -C src/interfaces/libpq install
+    cleanup:
+      - /include
+      - /lib/libpq.so
+      - /lib/pkgconfig
+      - /share/postgresql
+      - '*.a'
+    sources:
+      - type: archive
+        url: https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.bz2
+        sha256: 441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd
+
+  # ODBC driver manager, used by QODBC.
+  # System-wide drivers and DSNs are read from /app/etc/odbcinst.ini and
+  # /app/etc/odbc.ini, user DSNs from ~/.odbc.ini.
+  - name: unixODBC
+    config-opts:
+      - --sysconfdir=/app/etc
+      - --disable-static
+      - --disable-gui
+    cleanup:
+      - /bin
+      - /include
+      - /lib/libodbc.so
+      - /lib/libodbccr.so
+      - /lib/libodbcinst.so
+      - /lib/pkgconfig
+      - /share/man
+      - '*.la'
+    sources:
+      - type: archive
+        url: https://github.com/lurcher/unixODBC/releases/download/v2.3.14/unixODBC-2.3.14.tar.gz
+        sha256: 4e2814de3e01fc30b0b9f75e83bb5aba91ab0384ee951286504bb70205524771
+
+  # Open source ODBC driver for MS SQL Server (TDS protocol),
+  # registered in /app/etc/odbcinst.ini as "FreeTDS".
+  - name: freetds
+    config-opts:
+      - --sysconfdir=/app/etc
+      - --with-unixodbc=/app
+      - --with-openssl
+      - --disable-static
+      - --disable-apps
+      - --disable-server
+      - --disable-pool
+    post-install:
+      - install -Dm644 odbcinst.ini /app/etc/odbcinst.ini
+    cleanup:
+      - /include
+      # Only the ODBC driver is needed, not CT-Library / DB-Library
+      - /lib/libct.so*
+      - /lib/libsybdb.so*
+      - /share/doc
+      - /share/man
+      - '*.la'
+    sources:
+      - type: archive
+        url: https://www.freetds.org/files/stable/freetds-1.6.4.tar.bz2
+        sha256: 653b660f9412963413172a10bd2c4189f1917aa4cbeafae9d30cb23cc4fa8465
+      - type: inline
+        dest-filename: odbcinst.ini
+        contents: |
+          [FreeTDS]
+          Description = FreeTDS ODBC driver for MS SQL Server
+          Driver = /app/lib/libtdsodbc.so
